@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Céramiques">
+<meta name="theme-color" content="#0B0E14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<title>Céramiques et verres — reels</title>
+<style>
+:root{
+  --fond:#0B0E14;            /* identique au fond des vidéos : les bandes noires disparaissent */
+  --encre:#E9ECEF;           /* porcelaine */
+  --encre-2:#9AA4B2;
+  --voile:rgba(11,14,20,.78);
+  --rail-l:4px;
+  --sa-t:env(safe-area-inset-top,0px);
+  --sa-b:env(safe-area-inset-bottom,0px);
+  --sa-r:env(safe-area-inset-right,0px);
+  --rond:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--encre);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--encre);outline-offset:3px;border-radius:6px}
+
+/* ---------- scène : deux vidéos superposées qui glissent verticalement ---------- */
+#scene{position:fixed;inset:0;touch-action:none;overflow:hidden}
+.plan{position:absolute;inset:0;will-change:transform}
+.plan video{width:100%;height:100%;object-fit:contain;background:var(--fond);display:block}
+.anime .plan{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+
+/* ---------- rail : le cours entier, une tranche par vidéo, couleur du chapitre ---------- */
+#rail{position:fixed;right:calc(3px + var(--sa-r));top:calc(var(--sa-t) + 12vh);bottom:calc(var(--sa-b) + 12vh);
+  width:14px;display:flex;flex-direction:column;gap:1px;align-items:flex-end;z-index:5}
+#rail i{flex:1;width:var(--rail-l);border-radius:2px;background:var(--c);opacity:.22;transition:width .2s,opacity .2s}
+#rail i.vu{opacity:.62}
+#rail i.ici{opacity:1;width:9px;box-shadow:0 0 10px var(--c)}
+
+/* ---------- barre de progression, en bas, dans la bande sous la vidéo ---------- */
+#temps{position:fixed;left:0;right:0;bottom:calc(var(--sa-b) + 2px);height:22px;z-index:6;touch-action:none}
+#temps::before{content:"";position:absolute;left:14px;right:22px;bottom:9px;height:3px;border-radius:2px;background:rgba(233,236,239,.14)}
+#temps b{position:absolute;left:14px;bottom:9px;height:3px;border-radius:2px;background:var(--c,#E9ECEF);width:0}
+
+/* ---------- commandes discrètes en haut ---------- */
+.haut{position:fixed;top:calc(var(--sa-t) + 8px);z-index:6;height:36px;display:flex;align-items:center;
+  padding:0 12px;border-radius:18px;background:rgba(11,14,20,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  font:600 15px/1 var(--rond);transition:opacity .4s}
+#menu-b{left:10px;gap:8px}
+#vitesse{right:calc(22px + var(--sa-r))}
+body.calme .haut{opacity:0;pointer-events:none}
+#menu-b svg{width:18px;height:18px}
+
+/* ---------- signes au centre (pause, ±10 s) ---------- */
+#signe{position:fixed;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;
+  background:rgba(11,14,20,.6);display:grid;place-items:center;font:700 20px var(--rond);
+  opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s;pointer-events:none;z-index:7}
+#signe.on{opacity:1;transform:scale(1)}
+#signe svg{width:34px;height:34px}
+
+/* ---------- premier écran : lancer / importer ---------- */
+#accueil{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:calc(var(--sa-t) + 24px) 26px calc(var(--sa-b) + 30px);background:var(--fond)}
+#accueil h1{font:700 40px/1.02 var(--rond);letter-spacing:-.02em;margin:0 0 10px;max-width:11ch}
+#accueil p{color:var(--encre-2);margin:0 0 22px;max-width:34ch}
+#bande{display:flex;gap:2px;height:120px;align-items:flex-end;margin:0 0 30px}
+#bande i{flex:1;border-radius:2px;background:var(--c);opacity:.85}
+.gros{display:block;width:100%;padding:17px 18px;border-radius:16px;background:var(--encre);color:var(--fond);
+  font:700 18px/1 var(--rond);text-align:center;margin-top:10px}
+.second{display:block;width:100%;padding:15px 18px;border-radius:16px;background:rgba(233,236,239,.09);
+  font:600 16px/1 var(--rond);text-align:center;margin-top:10px}
+.note{font-size:13px;color:var(--encre-2);margin-top:14px}
+#barre-import{height:6px;border-radius:3px;background:rgba(233,236,239,.12);margin-top:14px;overflow:hidden;display:none}
+#barre-import b{display:block;height:100%;width:0;background:var(--encre)}
+
+/* ---------- feuille : chapitres et vidéos ---------- */
+#feuille{position:fixed;inset:0;z-index:15;background:var(--voile);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+#feuille.ouverte{transform:none}
+#feuille header{padding:calc(var(--sa-t) + 14px) 20px 10px;display:flex;align-items:center;gap:12px}
+#feuille header h2{font:700 24px/1.1 var(--rond);margin:0;flex:1}
+#fermer{font:600 16px var(--rond);padding:8px 2px}
+#bilan{padding:0 20px 8px;color:var(--encre-2);font-size:14px}
+#liste{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px calc(var(--sa-b) + 16px);touch-action:pan-y}
+#liste h3{font:700 15px/1.2 var(--rond);margin:22px 8px 8px;display:flex;gap:10px;align-items:center}
+#liste h3::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.ligne{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;
+  padding:11px 8px;border-radius:12px}
+.ligne:active{background:rgba(233,236,239,.07)}
+.ligne.ici{background:rgba(233,236,239,.1)}
+.ligne .id{font:600 13px var(--rond);color:var(--encre-2)}
+.ligne .t{font-size:15px;line-height:1.3}
+.ligne .d{font-size:13px;color:var(--encre-2);font-variant-numeric:tabular-nums}
+.ligne.vu .t{color:var(--encre-2)}
+.ligne.vu .d::after{content:" ✓";color:var(--c)}
+.ligne.absente{opacity:.35}
+#outils{display:flex;flex-wrap:wrap;gap:8px;padding:18px 8px 6px}
+#outils button{padding:10px 14px;border-radius:12px;background:rgba(233,236,239,.09);font:600 14px var(--rond)}
+
+@media (prefers-reduced-motion:reduce){.anime .plan,#feuille,#signe{transition:none}}
+@media (min-width:700px){ /* sur ordinateur : la vidéo garde son format de téléphone */
+  .plan video{object-fit:contain}
+  #accueil{align-items:center;text-align:left}
+  #accueil>*{width:min(420px,100%)}
+}
+</style>
+</head>
+<body>
+<div id="scene" aria-label="Vidéo en cours ; glisser vers le haut pour la suivante">
+  <div class="plan" id="planA"><video playsinline webkit-playsinline preload="auto"></video></div>
+  <div class="plan" id="planB"><video playsinline webkit-playsinline preload="auto"></video></div>
+</div>
+<div id="rail" aria-hidden="true"></div>
+<div id="temps" aria-hidden="true"><b></b></div>
+<button class="haut" id="menu-b" aria-label="Chapitres et vidéos">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  <span id="pos">—</span>
+</button>
+<button class="haut" id="vitesse" aria-label="Vitesse de lecture">1×</button>
+<div id="signe" aria-hidden="true"></div>
+
+<section id="accueil">
+  <div id="bande" aria-hidden="true"></div>
+  <h1>Céramiques et verres</h1>
+  <p id="accueil-texte">Tout le cours en vidéos verticales. Glisse vers le haut pour passer à la suivante.</p>
+  <button class="gros" id="lancer" hidden>Reprendre</button>
+  <button class="second" id="importer-b">Importer les vidéos</button>
+  <input type="file" id="fichiers" multiple accept="video/mp4,.mp4" hidden>
+  <div id="barre-import"><b></b></div>
+  <p class="note" id="aide">Dans Fichiers, ouvre le dossier des vidéos (Google Drive ou « Sur mon iPhone »), touche « Sélectionner », puis « Tout sélectionner ». Les vidéos sont copiées dans l'appli et restent lisibles sans réseau.</p>
+</section>
+
+<section id="feuille" aria-label="Chapitres et vidéos">
+  <header><h2>Le cours</h2><button id="fermer">Fermer</button></header>
+  <div id="bilan"></div>
+  <div id="liste"></div>
+</section>
+
+<script>
+"use strict";
+const DONNEES = {"blocs": {"00": "Carte du cours", "01": "Liaisons, structures cristallines et silicates", "02": "Poudres, suspensions et rhéologie", "03": "Frittage", "04": "Pressage, coulage, extrusion-injection", "05": "Propriétés mécaniques : élasticité, plasticité bloquée, Griffith, ténacité", "06": "Statistique de la rupture : Weibull et essais", "07": "Renforcement et céramiques composites", "T": "Travaux dirigés"}, "videos": [{"id": "00-01", "stem": "00-01-carte-du-cours", "chapitre": "0 · Carte du cours", "titre": "La carte du cours : de l'atome à la pièce qui casse", "rang": 0, "duree": 204}, {"id": "01-01", "stem": "01-01-ceramiques-definition-marche", "chapitre": "1 · Liaisons et structures", "titre": "Qu'est-ce qu'une céramique ? Définitions, familles, marché", "rang": 1, "duree": 358}, {"id": "01-02", "stem": "01-02-couche-selective-vo2", "chapitre": "1 · Liaisons et structures", "titre": "Étude de cas : la couche sélective et le thermochrome VO2", "rang": 2, "duree": 212}, {"id": "01-03", "stem": "01-03-revetements-depots-pvd", "chapitre": "1 · Liaisons et structures", "titre": "Les revêtements céramiques : dépôts PVD et nanocomposites", "rang": 3, "duree": 203}, {"id": "01-04", "stem": "01-04-electronegativite-ionicite", "chapitre": "1 · Liaisons et structures", "titre": "Électronégativité et caractère ionique des liaisons", "rang": 4, "duree": 279}, {"id": "01-05", "stem": "01-05-rayons-ioniques-coordinence", "chapitre": "1 · Structures cristallines", "titre": "Rayons ioniques, polyèdre de coordination et taille des ions", "rang": 5, "duree": 391}, {"id": "01-06", "stem": "01-06-rapports-rayons-critiques", "chapitre": "1 · Structures cristallines", "titre": "Rapports de rayons critiques : les démonstrations", "rang": 6, "duree": 448}, {"id": "01-07", "stem": "01-07-empilement-eutactique-sites", "chapitre": "1 · Structures cristallines", "titre": "Empilements compacts, sites et empilement eutactique", "rang": 7, "duree": 412}, {"id": "01-08", "stem": "01-08-structures-ax", "chapitre": "1 · Structures cristallines", "titre": "Structures AX : NaCl, NiAs, blende, wurtzite, CsCl", "rang": 8, "duree": 378}, {"id": "01-09", "stem": "01-09-structures-amxp-abx3", "chapitre": "1 · Structures cristallines", "titre": "Structures AmXp et ABX3 : fluorine, rutile, pérovskite", "rang": 9, "duree": 464}, {"id": "01-10", "stem": "01-10-regles-de-pauling", "chapitre": "1 · Structures cristallines", "titre": "Les quatre règles de Pauling et la force de liaison électrostatique", "rang": 10, "duree": 405}, {"id": "01-11", "stem": "01-11-corindon-empilement-hc", "chapitre": "1 · Structures cristallines", "titre": "Le corindon et l'empilement hexagonal compact", "rang": 11, "duree": 370}, {"id": "01-12", "stem": "01-12-silice-polymorphisme", "chapitre": "1 · Structures et silicates", "titre": "La silice : un tétraèdre, huit formes, deux façons de changer", "rang": 12, "duree": 327}, {"id": "01-13", "stem": "01-13-familles-de-silicates", "chapitre": "1 · Structures et silicates", "titre": "Les familles de silicates : combien de sommets partagés ?", "rang": 13, "duree": 336}, {"id": "01-14", "stem": "01-14-mullite", "chapitre": "1 · Structures et silicates", "titre": "La mullite : de l'argile cuite à la porcelaine", "rang": 14, "duree": 304}, {"id": "01-15", "stem": "01-15-verres-et-vitroceramiques", "chapitre": "1 · Structures et silicates", "titre": "Verres et vitrocéramiques : quand le volume diminue en chauffant", "rang": 15, "duree": 317}, {"id": "02-01", "stem": "02-01-chaine-elaboration", "chapitre": "2 · Poudres, suspensions, rhéologie", "titre": "De la poudre à la pièce : la chaîne d'élaboration", "rang": 16, "duree": 340}, {"id": "02-02", "stem": "02-02-empilements-de-spheres", "chapitre": "2 · Poudres, suspensions, rhéologie", "titre": "Empilements de sphères : 0,74, 0,64 et le mélange bimodal", "rang": 17, "duree": 403}, {"id": "02-03", "stem": "02-03-broyage-granulation", "chapitre": "2 · Poudres, suspensions, rhéologie", "titre": "Broyage et granulation : casser la poudre, puis la regrouper exprès", "rang": 18, "duree": 338}, {"id": "02-04", "stem": "02-04-suspensions-et-additifs", "chapitre": "2 · Poudres, suspensions, rhéologie", "titre": "Suspensions et additifs : mouiller, disperser, stabiliser", "rang": 19, "duree": 309}, {"id": "02-05", "stem": "02-05-rheologie-des-suspensions", "chapitre": "2 · Poudres, suspensions, rhéologie", "titre": "Rhéologie des suspensions : six comportements et un seuil de dilatance", "rang": 20, "duree": 440}, {"id": "03-01", "stem": "03-01-frittage-definition", "chapitre": "3 · Frittage", "titre": "Le frittage : souder une poudre sans la fondre", "rang": 21, "duree": 325}, {"id": "03-02", "stem": "03-02-types-de-frittage", "chapitre": "3 · Frittage", "titre": "Types de frittage et bilan thermodynamique", "rang": 22, "duree": 338}, {"id": "03-03", "stem": "03-03-retrait-et-densite", "chapitre": "3 · Frittage", "titre": "Retrait volumique, retrait linéaire et densité", "rang": 23, "duree": 347}, {"id": "03-04", "stem": "03-04-laplace-courbure", "chapitre": "3 · Frittage", "titre": "Laplace et Gibbs-Thomson : la courbure fait le frittage", "rang": 24, "duree": 395}, {"id": "03-05", "stem": "03-05-six-mecanismes-de-transport", "chapitre": "3 · Frittage", "titre": "Les six chemins de matière vers le col", "rang": 25, "duree": 345}, {"id": "03-06", "stem": "03-06-cinetique-du-col", "chapitre": "3 · Frittage", "titre": "Cinétique du col : lire le mécanisme dans une pente", "rang": 26, "duree": 411}, {"id": "03-07", "stem": "03-07-stades-du-frittage", "chapitre": "3 · Frittage", "titre": "Les trois stades du frittage : souder, rapprocher, isoler les pores", "rang": 27, "duree": 291}, {"id": "03-08", "stem": "03-08-croissance-granulaire", "chapitre": "3 · Frittage", "titre": "Croissance granulaire : pourquoi les gros grains mangent les petits", "rang": 28, "duree": 350}, {"id": "03-09", "stem": "03-09-carte-de-frittage", "chapitre": "3 · Frittage", "titre": "Cartes de frittage : densifier sans faire grossir les grains", "rang": 29, "duree": 468}, {"id": "03-10", "stem": "03-10-frittage-sous-charge-hip", "chapitre": "3 · Frittage", "titre": "Frittage sous charge et HIP : presser pour densifier", "rang": 30, "duree": 410}, {"id": "04-01", "stem": "04-01-pressage", "chapitre": "4 · Mise en forme", "titre": "Le pressage : uniaxial, isostatique et gradients de densité", "rang": 31, "duree": 394}, {"id": "04-02", "stem": "04-02-coulage-de-barbotine", "chapitre": "4 · Mise en forme", "titre": "Le coulage de barbotine : le plâtre boit l'eau", "rang": 32, "duree": 264}, {"id": "04-03", "stem": "04-03-extrusion-injection", "chapitre": "4 · Mise en forme", "titre": "Extrusion et injection : la filière, l'hélice, le moule", "rang": 33, "duree": 362}, {"id": "05-01", "stem": "05-01-fragilite-et-durete", "chapitre": "5 · Propriétés mécaniques", "titre": "Dures et fragiles : deux mots, deux problèmes", "rang": 34, "duree": 325}, {"id": "05-02", "stem": "05-02-elasticite-module", "chapitre": "5 · Propriétés mécaniques", "titre": "Élasticité : module d'Young, phases et porosité", "rang": 35, "duree": 421}, {"id": "05-03", "stem": "05-03-contrainte-theorique", "chapitre": "5 · Propriétés mécaniques", "titre": "Contrainte théorique : le paradoxe E/10", "rang": 36, "duree": 374}, {"id": "05-04", "stem": "05-04-dislocations-verrouillees", "chapitre": "5 · Propriétés mécaniques", "titre": "Dislocations verrouillées : pourquoi ça casse", "rang": 37, "duree": 397}, {"id": "05-05", "stem": "05-05-griffith-bilan-energie", "chapitre": "5 · Propriétés mécaniques", "titre": "Griffith : concentration et bilan d'énergie", "rang": 38, "duree": 394}, {"id": "05-06", "stem": "05-06-force-extension-g", "chapitre": "5 · Propriétés mécaniques", "titre": "La force d'extension de fissure G", "rang": 39, "duree": 384}, {"id": "05-07", "stem": "05-07-facteur-intensite-k", "chapitre": "5 · Propriétés mécaniques", "titre": "Le facteur d'intensité de contrainte K et la ténacité KIc", "rang": 40, "duree": 388}, {"id": "05-08", "stem": "05-08-mesure-tenacite-flexion", "chapitre": "5 · Propriétés mécaniques", "titre": "Mesurer la ténacité : flexion trois points sur éprouvette entaillée", "rang": 41, "duree": 407}, {"id": "05-09", "stem": "05-09-courbe-r", "chapitre": "5 · Propriétés mécaniques", "titre": "La courbe R : la résistance à la fissuration grandit avec la fissure", "rang": 42, "duree": 399}, {"id": "06-01", "stem": "06-01-dispersion-et-poisson", "chapitre": "6 · Statistique de la rupture", "titre": "Dispersion de la résistance : maillon faible et loi de Poisson", "rang": 43, "duree": 359}, {"id": "06-02", "stem": "06-02-loi-de-weibull", "chapitre": "6 · Statistique de la rupture", "titre": "La loi de Weibull, démontrée maillon par maillon", "rang": 44, "duree": 427}, {"id": "06-03", "stem": "06-03-effet-de-volume", "chapitre": "6 · Statistique de la rupture", "titre": "L'effet de volume : plus la pièce est grosse, plus elle casse tôt", "rang": 45, "duree": 351}, {"id": "06-04", "stem": "06-04-linearisation-estimateurs", "chapitre": "6 · Statistique de la rupture", "titre": "Linéariser Weibull : une droite de pente m", "rang": 46, "duree": 429}, {"id": "06-05", "stem": "06-05-essais-traction-flexion-bresilien", "chapitre": "6 · Statistique de la rupture", "titre": "Traction, flexion, compression diamétrale : comment casser une céramique", "rang": 47, "duree": 492}, {"id": "06-06", "stem": "06-06-tubes-filtration-weibull", "chapitre": "6 · Statistique de la rupture", "titre": "Tubes de filtration : cinquante disques et tracés de Weibull", "rang": 48, "duree": 549}, {"id": "06-07", "stem": "06-07-dopage-zircone-echec", "chapitre": "6 · Statistique de la rupture", "titre": "Alumine dopée à la zircone : pourquoi le renfort a échoué", "rang": 49, "duree": 384}, {"id": "07-01", "stem": "07-01-voies-de-renforcement", "chapitre": "7 · Renforcement et composites", "titre": "Les voies de renforcement : cinq mécanismes, devant ou derrière", "rang": 50, "duree": 355}, {"id": "07-02", "stem": "07-02-ecrantage-microfissuration", "chapitre": "7 · Renforcement et composites", "titre": "Écrantage du front de fissure : microfissuration et constante A", "rang": 51, "duree": 352}, {"id": "07-03", "stem": "07-03-transformation-zircone", "chapitre": "7 · Renforcement et composites", "titre": "Zircone : la transformation quadratique → monoclinique qui referme la fissure", "rang": 52, "duree": 344}, {"id": "07-04", "stem": "07-04-composites-drcc", "chapitre": "7 · Renforcement et composites", "titre": "Composites à renfort discontinu (DRCC) : whiskers, plaquettes, particules", "rang": 53, "duree": 353}, {"id": "07-05", "stem": "07-05-composites-cfcc", "chapitre": "7 · Renforcement et composites", "titre": "Composites à fibres continues (CFCC) : pontage, déchaussement, rupture non fragile", "rang": 54, "duree": 391}, {"id": "T1-01", "stem": "T1-01-td1-structures-ioniques-a", "chapitre": "TD 1 · Structure cristalline", "titre": "TD 1 (1/2) : contact des ions, empilement eutactique", "rang": 55, "duree": 454}, {"id": "T1-02", "stem": "T1-02-td1-structures-ioniques-b", "chapitre": "TD 1 · Structure cristalline", "titre": "TD 1 (2/2) : cubique simple, halogénures de lithium, pérovskite", "rang": 56, "duree": 516}, {"id": "T2-01", "stem": "T2-01-td-vitreuses-diagrammes", "chapitre": "TD 4 · Céramiques vitreuses", "titre": "TD 4 (1/2) : ternaire LAS et binaire silice-alumine", "rang": 57, "duree": 500}, {"id": "T2-02", "stem": "T2-02-td-vitreuses-corindon", "chapitre": "TD 4 · Céramiques vitreuses", "titre": "TD 4 (2/2) : le corindon, maille, sites, compacité, coordinence", "rang": 58, "duree": 387}, {"id": "T2-03", "stem": "T2-03-td-vitreuses-volume-temperature", "chapitre": "TD 2 · Céramiques vitreuses", "titre": "TD 2 (Barrat) : volume-température, verre et cristal", "rang": 59, "duree": 268}, {"id": "T3-01", "stem": "T3-01-td-empilements-spheres", "chapitre": "TD · Sphères et rhéologie", "titre": "TD : rayon optimal des petites sphères dans un empilement CFC", "rang": 60, "duree": 417}, {"id": "T3-02", "stem": "T3-02-td3-frittage-alumine-a", "chapitre": "TD 3 · Frittage", "titre": "TD 3 (1/2) : géométrie du col, Gibbs-Thomson, Δp au col", "rang": 61, "duree": 589}, {"id": "T3-03", "stem": "T3-03-td3-frittage-alumine-b", "chapitre": "TD 3 · Frittage", "titre": "TD 3 (2/2) : Langmuir, loi du col, évaporation-condensation", "rang": 62, "duree": 527}, {"id": "T3-04", "stem": "T3-04-td3-suite-frittage-zno", "chapitre": "TD 3 · Frittage", "titre": "TD 3 suite : frittage de ZnO, identifier le mécanisme", "rang": 63, "duree": 438}, {"id": "T5-01", "stem": "T5-01-td-approche-energetique", "chapitre": "5 · Propriétés mécaniques · TD", "titre": "TD : approche énergétique de la rupture", "rang": 64, "duree": 430}, {"id": "T5-02", "stem": "T5-02-td5-beo-griffith", "chapitre": "5 · Propriétés mécaniques · TD", "titre": "TD 5 : oxyde de béryllium, la taille du défaut critique de Griffith", "rang": 65, "duree": 302}, {"id": "T5-03", "stem": "T5-03-td5-beo-courbe-r", "chapitre": "5 · Propriétés mécaniques · TD", "titre": "TD 5 : la courbe R de l'oxyde de béryllium et la vraie taille des fissures", "rang": 66, "duree": 415}, {"id": "T6-01", "stem": "T6-01-td-poisson-defauts", "chapitre": "6 · Statistique de la rupture · TD", "titre": "TD : têtes fémorales au rebut, la loi de Poisson", "rang": 67, "duree": 296}, {"id": "T6-02", "stem": "T6-02-td-weibull-beton", "chapitre": "6 · Statistique de la rupture · TD", "titre": "TD : fragilité d'un béton Ductal®, le module de Weibull", "rang": 68, "duree": 418}]};
+
+/* ---------------- données ---------------- */
+const COULEURS = {"00":"#E9ECEF","01":"#58A6FF","02":"#C9A26B","03":"#FF8A4C","04":"#8CC7B0",
+  "05":"#FF7B72","06":"#BC8CFF","07":"#56D364","T":"#F2CC60"};
+const couleur = id => COULEURS[id.startsWith("T") ? "T" : id.slice(0,2)] || "#E9ECEF";
+const VIDEOS = (DONNEES && DONNEES.videos || []).slice().sort((a,b)=>a.rang-b.rang);
+const BLOCS = DONNEES && DONNEES.blocs || {};
+const $ = s => document.querySelector(s);
+const etat = JSON.parse(localStorage.getItem("reels-ceramiques") || "{}");
+etat.vus ||= {}; etat.pos ||= {}; etat.vitesse ||= 1;
+const garder = () => localStorage.setItem("reels-ceramiques", JSON.stringify(etat));
+const mmss = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+
+/* ---------------- stockage local (IndexedDB) ---------------- */
+let base;
+function ouvrirBase(){
+  return new Promise((ok,ko)=>{
+    const r = indexedDB.open("reels-ceramiques",1);
+    r.onupgradeneeded = () => r.result.createObjectStore("fichiers");
+    r.onsuccess = () => { base = r.result; ok(base); };
+    r.onerror = () => ko(r.error);
+  });
+}
+const tx = (mode, f) => new Promise((ok,ko)=>{
+  const t = base.transaction("fichiers", mode); const st = t.objectStore("fichiers");
+  const r = f(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error);
+});
+const lireBlob = cle => tx("readonly", st => st.get(cle));
+const cles = () => tx("readonly", st => st.getAllKeys());
+
+/* ---------------- sources : téléphone (importées) ou dossier servi ---------------- */
+let presentes = new Set(), mode = null; // "local" | "serveur"
+const urls = new Map();
+async function sourceDe(v){
+  if (mode === "serveur") return `../rendu/${v.stem}.mp4`;
+  if (urls.has(v.stem)) return urls.get(v.stem);
+  const b = await lireBlob(v.stem); if (!b) return null;
+  const u = URL.createObjectURL(b); urls.set(v.stem,u);
+  if (urls.size > 6) { const [k,old] = urls.entries().next().value; if (k!==v.stem){ URL.revokeObjectURL(old); urls.delete(k);} }
+  return u;
+}
+async function detecter(){
+  try { await ouvrirBase(); presentes = new Set(await cles()); } catch(e){ presentes = new Set(); }
+  if (presentes.size) { mode = "local"; return; }
+  if (VIDEOS.length && location.protocol.startsWith("http")) {
+    try { const r = await fetch(`../rendu/${VIDEOS[0].stem}.mp4`, {method:"HEAD"});
+      if (r.ok) { mode = "serveur"; presentes = new Set(VIDEOS.map(v=>v.stem)); } } catch(e){}
+  }
+}
+const lisibles = () => VIDEOS.filter(v => presentes.has(v.stem));
+
+/* ---------------- import depuis Fichiers ---------------- */
+$("#importer-b").onclick = () => $("#fichiers").click();
+$("#fichiers").onchange = async e => {
+  const fs = [...e.target.files].filter(f => /\.mp4$/i.test(f.name));
+  if (!fs.length) return;
+  if (!base) await ouvrirBase();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  const barre = $("#barre-import"); barre.style.display = "block";
+  let n = 0, refus = [];
+  for (const f of fs) {
+    const stem = f.name.replace(/\.mp4$/i,"");
+    try { await tx("readwrite", st => st.put(f, stem)); presentes.add(stem); }
+    catch(err){ refus.push(f.name); }
+    n++; barre.firstElementChild.style.width = `${100*n/fs.length}%`;
+    $("#accueil-texte").textContent = `Copie des vidéos : ${n} sur ${fs.length}…`;
+  }
+  mode = "local";
+  $("#accueil-texte").textContent = refus.length
+    ? `${n-refus.length} vidéos copiées. ${refus.length} n'ont pas pu l'être (mémoire du téléphone pleine ?).`
+    : `${n} vidéos copiées. Elles restent lisibles sans réseau.`;
+  e.target.value = "";
+  preparerAccueil(); dessinerRail();
+};
+
+/* ---------------- lecture ---------------- */
+const planA = $("#planA"), planB = $("#planB");
+let cur = planA, autre = planB, idx = 0, liste = [], deverrouille = false;
+const vid = p => p.querySelector("video");
+
+async function charger(plan, i, t0 = 0){
+  const v = liste[i]; const el = vid(plan);
+  if (!v) { el.removeAttribute("src"); el.load(); plan.dataset.i = ""; return; }
+  if (plan.dataset.i === String(i)) return;
+  plan.dataset.i = String(i);
+  const u = await sourceDe(v); if (!u) return;
+  el.src = u; el.playbackRate = etat.vitesse; el.defaultPlaybackRate = etat.vitesse;
+  el.addEventListener("loadedmetadata", () => { el.currentTime = t0 || 0.05; }, {once:true});
+}
+function placer(){ cur.style.transform = "translateY(0)"; autre.style.transform = "translateY(100%)"; }
+
+async function aller(i, t0 = 0){
+  if (!liste.length) return;
+  idx = Math.max(0, Math.min(liste.length-1, i));
+  await charger(cur, idx, t0);
+  jouer(); afficher();
+  charger(autre, idx+1);               // la suivante se prépare en coulisse
+}
+function jouer(){ const el = vid(cur); el.playbackRate = etat.vitesse; el.play().catch(()=>{}); }
+function afficher(){
+  const v = liste[idx]; if (!v) return;
+  $("#pos").textContent = `${v.id} · ${idx+1}/${liste.length}`;
+  document.documentElement.style.setProperty("--c", couleur(v.id));
+  $("#temps b").style.setProperty("--c", couleur(v.id));
+  etat.dernier = v.stem; garder();
+  dessinerRail();
+}
+
+/* glisser vers le haut / le bas, comme un fil de reels */
+let y0 = null, x0 = 0, t0 = 0, dy = 0, sens = 0;
+const scene = $("#scene");
+// événements « pointer » : le même code sert au doigt (iPhone) et à la souris (ordinateur)
+scene.addEventListener("pointerdown", e => {
+  if (!e.isPrimary) return;
+  y0 = e.clientY; x0 = e.clientX; t0 = performance.now(); dy = 0; sens = 0;
+  scene.setPointerCapture(e.pointerId);
+  scene.classList.remove("anime");
+});
+scene.addEventListener("pointermove", e => {
+  if (y0 === null || !e.isPrimary) return;
+  dy = e.clientY - y0;
+  const s = dy < 0 ? 1 : -1;
+  if (Math.abs(dy) > 8 && s !== sens) {           // préparer la voisine dans le bon sens
+    sens = s; const j = idx + s;
+    if (liste[j]) { charger(autre, j); autre.style.transform = `translateY(${s*100}%)`; }
+  }
+  const bloque = !liste[idx + sens];
+  const d = bloque ? dy * .25 : dy;
+  cur.style.transform = `translateY(${d}px)`;
+  if (!bloque) autre.style.transform = `translateY(calc(${sens*100}% + ${d}px))`;
+});
+scene.addEventListener("pointercancel", () => { y0 = null; cur.style.transform = "translateY(0)"; autre.style.transform = "translateY(100%)"; });
+scene.addEventListener("pointerup", e => {
+  if (y0 === null || !e.isPrimary) return;
+  const dt = performance.now() - t0, vite = Math.abs(dy) / dt > .5;
+  const h = innerHeight;
+  y0 = null;
+  if (Math.abs(dy) < 10 && dt < 300) { toucher(x0); placerSansAnim(); return; }
+  scene.classList.add("anime");
+  if (liste[idx+sens] && (Math.abs(dy) > h*.18 || vite)) basculer(sens);
+  else { cur.style.transform = "translateY(0)"; autre.style.transform = `translateY(${sens*100}%)`; }
+});
+function placerSansAnim(){ cur.style.transform = "translateY(0)"; }
+function basculer(s){
+  scene.classList.add("anime");
+  vid(cur).pause();
+  cur.style.transform = `translateY(${-s*100}%)`;
+  autre.style.transform = "translateY(0)";
+  [cur, autre] = [autre, cur];
+  idx += s;
+  jouer(); afficher();
+  setTimeout(() => { scene.classList.remove("anime"); autre.style.transform = "translateY(100%)"; charger(autre, idx+1); }, 340);
+}
+
+/* toucher : pause / lecture ; double toucher sur un bord : ±10 s */
+let dernierToucher = 0, minuteur = null;
+function toucher(x){
+  const now = performance.now(), w = innerWidth, el = vid(cur);
+  calmer();
+  if (now - dernierToucher < 280 && (x < w*.33 || x > w*.67)) {
+    clearTimeout(minuteur);
+    const d = x < w*.33 ? -10 : 10;
+    el.currentTime = Math.max(0, Math.min(el.duration || 0, el.currentTime + d));
+    signe(d < 0 ? "−10 s" : "+10 s");
+    dernierToucher = 0; return;
+  }
+  dernierToucher = now;
+  minuteur = setTimeout(() => {
+    if (el.paused) { el.play(); signe(ICONE_LECTURE); } else { el.pause(); signe(ICONE_PAUSE); }
+  }, 260);
+}
+const ICONE_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+const ICONE_LECTURE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+function signe(html){ const s = $("#signe"); s.innerHTML = html; s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(()=>s.classList.remove("on"), 650); }
+
+/* les commandes s'effacent pendant la lecture */
+let calmeT = null;
+function calmer(){ document.body.classList.remove("calme"); clearTimeout(calmeT); calmeT = setTimeout(()=>document.body.classList.add("calme"), 2600); }
+
+/* fin de vidéo : marquée vue, puis la suivante */
+for (const p of [planA, planB]) {
+  const el = vid(p);
+  el.addEventListener("timeupdate", () => {
+    if (p !== cur || !el.duration) return;
+    $("#temps b").style.width = `calc((100% - 36px) * ${el.currentTime/el.duration})`;
+    const v = liste[idx];
+    if (el.currentTime / el.duration > .9 && !etat.vus[v.stem]) { etat.vus[v.stem] = 1; garder(); dessinerRail(); }
+    if ((el._t || 0) + 4 < el.currentTime || el.currentTime < (el._t || 0)) { el._t = el.currentTime; etat.pos[v.stem] = el.currentTime; garder(); }
+  });
+  el.addEventListener("ended", () => {
+    if (p !== cur) return;
+    etat.pos[liste[idx].stem] = 0; garder();
+    if (liste[idx+1]) charger(autre, idx+1).then(() => { autre.style.transform = "translateY(100%)"; requestAnimationFrame(()=>basculer(1)); });
+  });
+}
+
+/* barre de temps : toucher ou glisser pour se déplacer */
+const temps = $("#temps");
+function chercher(cx){ const el = vid(cur); if (!el.duration) return;
+  const r = Math.max(0, Math.min(1, (cx - 14) / (innerWidth - 36))); el.currentTime = r * el.duration; }
+let glisseTemps = false;
+temps.addEventListener("pointerdown", e => { glisseTemps = true; temps.setPointerCapture(e.pointerId); chercher(e.clientX); calmer(); });
+temps.addEventListener("pointermove", e => { if (glisseTemps) chercher(e.clientX); });
+temps.addEventListener("pointerup", () => { glisseTemps = false; });
+
+/* vitesse */
+const VITESSES = [1, 1.25, 1.5, 1.75];
+function majVitesse(){ $("#vitesse").textContent = `${String(etat.vitesse).replace(".",",")}×`;
+  for (const p of [planA,planB]) { vid(p).playbackRate = etat.vitesse; vid(p).defaultPlaybackRate = etat.vitesse; } }
+$("#vitesse").onclick = () => { etat.vitesse = VITESSES[(VITESSES.indexOf(etat.vitesse)+1) % VITESSES.length]; garder(); majVitesse(); calmer(); };
+
+/* clavier (sur ordinateur) */
+addEventListener("keydown", e => {
+  if ($("#feuille").classList.contains("ouverte") || !liste.length) return;
+  const el = vid(cur);
+  if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); if (liste[idx+1]) { charger(autre, idx+1).then(()=>{autre.style.transform="translateY(100%)"; requestAnimationFrame(()=>basculer(1));}); } }
+  else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); if (liste[idx-1]) { charger(autre, idx-1).then(()=>{autre.style.transform="translateY(-100%)"; requestAnimationFrame(()=>basculer(-1));}); } }
+  else if (e.key === " ") { e.preventDefault(); el.paused ? el.play() : el.pause(); }
+  else if (e.key === "ArrowRight") el.currentTime += 10;
+  else if (e.key === "ArrowLeft") el.currentTime -= 10;
+});
+
+/* ---------------- rail et feuille ---------------- */
+function dessinerRail(){
+  const r = $("#rail"); const cur_ = liste[idx];
+  r.innerHTML = liste.map(v => `<i style="--c:${couleur(v.id)}" class="${etat.vus[v.stem]?"vu":""} ${cur_&&v.stem===cur_.stem?"ici":""}"></i>`).join("");
+}
+$("#rail").style.pointerEvents = "auto";
+$("#rail").onclick = ouvrirFeuille;
+$("#menu-b").onclick = ouvrirFeuille;
+$("#fermer").onclick = () => { $("#feuille").classList.remove("ouverte"); jouer(); };
+function ouvrirFeuille(){
+  vid(cur).pause();
+  const vus = VIDEOS.filter(v => etat.vus[v.stem]).length;
+  const total = VIDEOS.reduce((s,v)=>s+(v.duree||0),0);
+  $("#bilan").textContent = `${vus} vidéo${vus>1?"s":""} vue${vus>1?"s":""} sur ${VIDEOS.length} · ${Math.floor(total/3600)} h ${String(Math.round(total%3600/60)).padStart(2,"0")} de cours`;
+  let h = "", bloc = null;
+  for (const v of VIDEOS) {
+    const b = v.id.startsWith("T") ? "T" : v.id.slice(0,2);
+    if (b !== bloc) { bloc = b; h += `<h3 style="--c:${couleur(v.id)}">${BLOCS[b] || v.chapitre}</h3>`; }
+    const ici = liste[idx] && liste[idx].stem === v.stem;
+    h += `<button class="ligne ${etat.vus[v.stem]?"vu":""} ${presentes.has(v.stem)?"":"absente"} ${ici?"ici":""}" data-s="${v.stem}" style="--c:${couleur(v.id)}">
+      <span class="id">${v.id}</span><span class="t">${v.titre}</span><span class="d">${v.duree?mmss(v.duree):""}</span></button>`;
+  }
+  h += `<div id="outils"><button id="o-import">Importer d'autres vidéos</button><button id="o-suite">Première non vue</button><button id="o-raz">Remettre à zéro le suivi</button><button id="o-vider">Retirer les vidéos du téléphone</button></div>`;
+  $("#liste").innerHTML = h;
+  $("#feuille").classList.add("ouverte");
+  const ici = $("#liste .ici"); if (ici) ici.scrollIntoView({block:"center"});
+  $("#liste").onclick = e => {
+    const b = e.target.closest(".ligne"); if (!b || b.classList.contains("absente")) return;
+    const i = liste.findIndex(v => v.stem === b.dataset.s);
+    $("#feuille").classList.remove("ouverte");
+    cur.dataset.i = ""; aller(i, etat.pos[b.dataset.s] || 0);
+  };
+  $("#o-import").onclick = () => $("#fichiers").click();
+  $("#o-suite").onclick = () => { const i = liste.findIndex(v => !etat.vus[v.stem]); $("#feuille").classList.remove("ouverte"); cur.dataset.i=""; aller(i < 0 ? 0 : i); };
+  $("#o-raz").onclick = () => { if (confirm("Effacer le suivi des vidéos vues et des positions de lecture ?")) { etat.vus = {}; etat.pos = {}; garder(); ouvrirFeuille(); } };
+  $("#o-vider").onclick = async () => {
+    if (!confirm("Retirer toutes les vidéos copiées sur ce téléphone ? Il faudra les importer de nouveau.")) return;
+    await tx("readwrite", st => st.clear()); presentes = new Set(); location.reload();
+  };
+}
+
+/* ---------------- accueil ---------------- */
+function preparerAccueil(){
+  liste = lisibles();
+  $("#bande").innerHTML = VIDEOS.map(v => `<i style="--c:${couleur(v.id)};height:${30 + 70*Math.min(1,(v.duree||240)/420)}%;opacity:${presentes.has(v.stem)?.9:.18}"></i>`).join("");
+  const l = $("#lancer");
+  if (liste.length) {
+    const i = Math.max(0, liste.findIndex(v => v.stem === etat.dernier));
+    l.hidden = false;
+    l.textContent = etat.dernier ? `Reprendre · ${liste[i].id}` : "Commencer";
+    $("#importer-b").textContent = mode === "serveur" ? "Copier les vidéos sur ce téléphone" : "Importer d'autres vidéos";
+    if (mode === "serveur") $("#aide").textContent = "Lecture depuis l'ordinateur, sur le même Wi-Fi. Pour regarder sans réseau, copie les vidéos sur ce téléphone.";
+    else $("#aide").textContent = `${liste.length} vidéos sur ce téléphone, lisibles sans réseau.`;
+    // les deux lecteurs sont chargés AVANT le toucher : iOS n'autorise le son que si play()
+    // est appelé dans le geste lui-même, sans attente intermédiaire
+    idx = i; cur = planA; autre = planB;
+    const pret = Promise.all([charger(planA, i, etat.pos[liste[i].stem] || 0), charger(planB, i+1)]);
+    l.onclick = () => {
+      const a = vid(planA), b = vid(planB);
+      a.muted = b.muted = false;
+      if (a.src) a.play().catch(()=>{});
+      if (b.src) b.play().then(()=>b.pause()).catch(()=>{});
+      $("#accueil").hidden = true; majVitesse(); placer(); calmer();
+      deverrouille = true;
+      pret.then(() => { if (!a.src) aller(i, etat.pos[liste[i].stem] || 0); else { jouer(); afficher(); } });
+    };
+  }
+}
+
+(async function(){
+  await detecter();
+  preparerAccueil(); dessinerRail(); majVitesse();
+  if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
